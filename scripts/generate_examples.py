@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import binascii
 import json
+import shutil
 import struct
 from pathlib import Path
 
@@ -17,6 +18,8 @@ BPG_HEADER_STRUCT = struct.Struct("<8sHHIQQQQQQ48s8s48s8s48s8s24s")
 
 LABEL_GQL_TYPE = "list<string>"
 PROPERTY_GQL_TYPE = "list<record{key:string,values:list<string>}>"
+LABEL_PHYSICAL_TYPE = "LIST<BYTE_ARRAY(STRING)>"
+PROPERTY_PHYSICAL_TYPE = "LIST<STRUCT{key:BYTE_ARRAY(STRING),values:LIST<BYTE_ARRAY(STRING)>}>"
 
 LABEL_TYPE = pa.list_(pa.field("element", pa.string(), nullable=False))
 PROPERTY_TYPE = pa.list_(
@@ -65,8 +68,9 @@ SCHEMA_TEXT = """CREATE GRAPH TYPE PersonGraph STRICT {
 def main() -> None:
     EXAMPLES.mkdir(exist_ok=True)
     (EXAMPLES / "schema.pg-schema").write_text(SCHEMA_TEXT, encoding="utf-8")
-    (EXAMPLES / "bpg").mkdir(exist_ok=True)
-    (EXAMPLES / "containers").mkdir(exist_ok=True)
+    _clean_generated_examples()
+    (EXAMPLES / "bpg").mkdir(parents=True, exist_ok=True)
+    (EXAMPLES / "containers").mkdir(parents=True, exist_ok=True)
 
     for name, nodes, edges in _cases():
         case_dir = EXAMPLES / "bpg" / name
@@ -127,7 +131,7 @@ def _cases() -> list[tuple[str, list[dict], list[dict]]]:
             _valid_edges(),
         ),
         ("invalid_bad_edge_property_type", _valid_nodes(), [_edge(since="not-int")]),
-        ("invalid_missing_edge_endpoint", _valid_nodes(), [_edge(target=99)]),
+        ("invalid_missing_edge_property", _valid_nodes(), [_edge(properties=[])]),
     ]
 
 
@@ -149,13 +153,22 @@ def _valid_edges() -> list[dict]:
     return [_edge()]
 
 
-def _edge(label: str = "knows", source: int = 1, target: int = 2, since: str = "2020") -> dict:
+def _edge(
+    label: str = "knows",
+    source: int = 1,
+    target: int = 2,
+    since: str = "2020",
+    properties: list[dict] | None = None,
+) -> dict:
+    edge_properties = (
+        properties if properties is not None else [{"key": "since", "values": [since]}]
+    )
     return {
         "id": 1,
         "source_node_id": source,
         "target_node_id": target,
         "label": [label],
-        "properties": [{"key": "since", "values": [since]}],
+        "properties": edge_properties,
     }
 
 
@@ -183,8 +196,8 @@ def _node_manifest() -> dict:
         "version": "1.0.1",
         "columns": {
             "id": {"originalType": "int64", "physical": "INT64", "nullable": False},
-            "label": _list_manifest(LABEL_GQL_TYPE),
-            "properties": _list_manifest(PROPERTY_GQL_TYPE),
+            "label": _list_manifest(LABEL_GQL_TYPE, LABEL_PHYSICAL_TYPE),
+            "properties": _list_manifest(PROPERTY_GQL_TYPE, PROPERTY_PHYSICAL_TYPE),
         },
     }
 
@@ -204,22 +217,23 @@ def _edge_manifest() -> dict:
                 "physical": "INT64",
                 "nullable": False,
             },
-            "label": _list_manifest(LABEL_GQL_TYPE),
-            "properties": _list_manifest(PROPERTY_GQL_TYPE),
+            "label": _list_manifest(LABEL_GQL_TYPE, LABEL_PHYSICAL_TYPE),
+            "properties": _list_manifest(PROPERTY_GQL_TYPE, PROPERTY_PHYSICAL_TYPE),
         },
     }
 
 
-def _list_manifest(original_type: str) -> dict:
+def _list_manifest(original_type: str, physical_type: str) -> dict:
     return {
         "originalType": original_type,
-        "physical": "LIST",
+        "physical": physical_type,
         "nullable": True,
         "list": {"elementNullable": False, "depth": 1},
     }
 
 
 def _write_container(source_dir: Path, output_path: Path) -> None:
+    metadata = _metadata_yaml(source_dir.name)
     nodes = (source_dir / "nodes.parquet").read_bytes()
     edges = (source_dir / "edges.parquet").read_bytes()
     header = BPG_HEADER_STRUCT.pack(
@@ -227,21 +241,21 @@ def _write_container(source_dir: Path, output_path: Path) -> None:
         1,
         0,
         BPG_HEADER_SIZE,
-        0,
+        len(metadata),
         len(nodes),
         len(edges),
-        0,
         BPG_HEADER_SIZE,
-        BPG_HEADER_SIZE + len(nodes),
-        _fixed_text(""),
-        _fixed_text("", size=8),
+        BPG_HEADER_SIZE + len(metadata),
+        BPG_HEADER_SIZE + len(metadata) + len(nodes),
+        _fixed_text("metadata"),
+        _fixed_text("yaml", size=8),
         _fixed_text("nodes"),
         _fixed_text("parquet", size=8),
         _fixed_text("edges"),
         _fixed_text("parquet", size=8),
         bytes(24),
     )
-    payload = header + nodes + edges
+    payload = header + metadata + nodes + edges
     output_path.write_bytes(payload + struct.pack("<I", binascii.crc32(payload) & 0xFFFFFFFF))
 
 
@@ -250,6 +264,20 @@ def _fixed_text(value: str, *, size: int = 48) -> bytes:
     if len(raw) > size:
         raise ValueError(f"fixed text value is too long: {value}")
     return raw.ljust(size, bytes(1))
+
+
+def _metadata_yaml(case_name: str) -> bytes:
+    return (
+        f"graph_name: {case_name}\n"
+        "generator: scripts/generate_examples.py\n"
+        "schema: examples/schema.pg-schema\n"
+    ).encode()
+
+
+def _clean_generated_examples() -> None:
+    for path in (EXAMPLES / "bpg", EXAMPLES / "containers"):
+        if path.exists():
+            shutil.rmtree(path)
 
 
 if __name__ == "__main__":

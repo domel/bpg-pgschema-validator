@@ -27,4 +27,4 @@ Datasets:
 - `invalid_unknown_edge_label`: edge uses `likes` instead of `knows`
 - `invalid_bad_edge_endpoint_type`: `knows` targets a `Company` node instead of `Person`
 - `invalid_bad_edge_property_type`: edge property `since` is not an integer
-- `invalid_missing_edge_endpoint`: edge references a missing target node
+- `invalid_missing_edge_property`: edge is missing required property `since`
