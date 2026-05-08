@@ -1,0 +1,45 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bpg-pgs-validator"
+version = "0.1.0"
+description = "CLI validator for BPG datasets against PG-Schema schema files."
+readme = "README.md"
+requires-python = ">=3.10"
+authors = [
+  { name = "bpg-pgs-validator contributors" },
+]
+license = { text = "MIT" }
+dependencies = [
+  "pyarrow>=14.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8",
+  "ruff>=0.15",
+]
+
+[project.scripts]
+bpg-pgs-validator = "bpg_pgs_validator.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "tests"]
+exclude = ["projects", "specs_and_grammars", "yars-pg-pgs-validator"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.ruff.format]
+quote-style = "double"

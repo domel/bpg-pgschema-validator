@@ -1,0 +1,17 @@
+.pytest_cache/
+.ruff_cache/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.coverage
+htmlcov/
+.repo.git/
+.venv/
+venv/
+dist/
+build/
+AGENTS.md
+CODEX.txt
+projects/
+specs_and_grammars/
+yars-pg-pgs-validator/
