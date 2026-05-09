@@ -1,24 +1,65 @@
+# Python bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Packaging and build outputs
+.Python
+build/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+*.egg
+MANIFEST
+
+# Test, lint, type-check, and coverage caches
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
-__pycache__/
-*.py[cod]
-*.egg-info/
+.tox/
+.nox/
+.hypothesis/
 .coverage
 .coverage.*
 htmlcov/
-.repo.git/
-.agents/
-.codex/
+coverage.xml
+*.cover
+*.py.cover
+
+# Virtual environments and local env files
+.env
+.envrc
 .venv/
+env/
 venv/
-dist/
-build/
+ENV/
+env.bak/
+venv.bak/
+
+# Local editor and OS files
 .DS_Store
 .idea/
 .vscode/
+*.log
+
+# Local Git and agent context
+.repo.git/
+.agents/
+.codex/
 AGENTS.md
 CODEX.txt
+
+# Reference material used during development, not part of the published package
 projects/
 specs_and_grammars/
 yars-pg-pgs-validator/
